@@ -29,8 +29,8 @@ csv_content = sheet.get_worksheet_csv(
     spreadsheet_id=os.getenv("ZOHO_SHEET_API_SPREADSHEET_ID"),
     worksheet_name="VPN"
 )
-with open("VPN.csv", "wb") as file:
+with open("Sentra_net_sheet_full.csv", "wb") as file:
     file.write(csv_content)
-print("CSV file 'VPN.csv' created successfully.")
+print("CSV file 'Sentra_net_sheet_full.csv' created successfully.")
 
 
