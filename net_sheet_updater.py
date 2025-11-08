@@ -43,7 +43,7 @@ def restart_program():
     try:
         p = psutil.Process(os.getpid())
         for handler in p.open_files() + p.net_connections():
-            if hasattr(handler, 'path') and handler.path.startswith('C:\\Windows\\System32'):
+            if hasattr(handler, 'path') and handler.path.startswith('C:\\Windows\\System32'): # type: ignore
                 break
             elif hasattr(handler, 'fd'):
                 os.close(handler.fd)
