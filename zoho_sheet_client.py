@@ -31,7 +31,7 @@ class ZohoSheetClient:
     # Downloads a worksheet as a CSV file Using the content API
     def get_worksheet_csv(self, spreadsheet_id, worksheet_name):
         token = self.auth.get_token()
-        url = f"{self.base_url}/{spreadsheet_id}"
+        url = f"{self.base_url}/download/{spreadsheet_id}"
         headers = {
             "Authorization": f"Zoho-oauthtoken {token}",
             "Content-type": "application/x-www-form-urlencoded"

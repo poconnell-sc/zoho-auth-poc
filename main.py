@@ -13,17 +13,6 @@ auth = ZohoAuth(
 )
 
 sheet = ZohoSheetClient(auth)
-range = sheet.get_range_content(
-    spreadsheet_id=os.getenv("ZOHO_SHEET_API_SPREADSHEET_ID"),
-    worksheet_name="VPN",
-    start_row=3,
-    start_column=2,
-    end_row=7,
-    end_column=4
-)
-for row in range:
-    print(row)
-print("Range content retrieved successfully.")
 
 csv_content = sheet.get_worksheet_csv(
     spreadsheet_id=os.getenv("ZOHO_SHEET_API_SPREADSHEET_ID"),
