@@ -29,7 +29,6 @@ full_sheet = sheet.get_worksheet_csv(
 )
 main = "net_sheet.csv"
 backup = "net_sheet_backup.csv"
-cloudURL = "https://cloud.sentracam.net/index.php/f/199388"  # net sheet file from cloud
 
 net_sheet = main
 
@@ -44,12 +43,16 @@ def restart_program():
     try:
         p = psutil.Process(os.getpid())
         for handler in p.open_files() + p.net_connections():
-            os.close(handler.fd)
+            if hasattr(handler, 'path') and handler.path.startswith('C:\\Windows\\System32'):
+                break
+            elif hasattr(handler, 'fd'):
+                os.close(handler.fd)
+            
     except Exception as e:
         print(e)
 
-    python = sys.executable
-    os.execl(python, python, *sys.argv)
+        python = sys.executable
+        os.execl(python, python, *sys.argv)
 
 def download_file(url):
     response = requests.get(url)
@@ -58,25 +61,43 @@ def download_file(url):
         filename = content_disposition.split("filename=")[1]
     else:
         filename = url.split("/")[-1]
+
     with open(filename, mode="wb") as file:
         file.write(response.content)
     print(f"Downloaded file {filename}")
 
-def verify_files( main, backup, cloudURL):
+    verify_files(main, backup)
+
+def verify_files( main, backup):
+
     if not os.path.isfile(main):
         print("Main net sheet file does not exist.")
+        
         if not os.path.isfile(backup):
+            
             print("Backup file does not exist.")
-            download_file(cloudURL)  # Replace with actual URL
-            print("Old file downloaded from cloud.")
+            csv_content = sheet.get_worksheet_csv(
+                spreadsheet_id="nu0vc50cfeaa1eb98428eb32f6d628389eeb3",
+                worksheet_name="old"
+            )
+
+            with open(main, "wb") as file:
+                file.write(csv_content)
+            print("CSV file 'net_sheet.csv' restored from cloud.")
+            
             restart_program()
+            copy(main, backup)
+            return  # Exit function after restart (safety)
+            
         copy(backup, main)
         print("Backup file restored.")
         restart_program()
+
     else:
         copy(main, backup)
 
-verify_files(main, backup, cloudURL)
+# Verify files exist before processing
+verify_files(main, backup)
 
 with open(net_sheet, newline='') as csv_file:
     linereader = csv.reader(csv_file)
@@ -170,7 +191,8 @@ with open(main, 'r') as f, open('temp_net_sheet.csv', 'w') as out_file:
 
 os.replace('temp_net_sheet.csv', main)
 
-verify_files( main, backup, cloudURL)
+# Verify file integrity after all operations
+verify_files(main, backup)
  
 counter = 1
 with open(main, "r", newline='') as csv_file:
