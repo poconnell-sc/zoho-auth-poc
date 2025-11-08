@@ -1,9 +1,16 @@
 import csv
 import io
+import os
+import sys
+import psutil
 from zoho_auth import ZohoAuth
 from zoho_sheet_client import ZohoSheetClient
 from dotenv import load_dotenv
-import os
+from pathlib import Path
+from shutil import copy
+import requests
+from more_itertools import unique_everseen
+
 
 load_dotenv()
 
@@ -20,11 +27,56 @@ full_sheet = sheet.get_worksheet_csv(
     spreadsheet_id=os.getenv("ZOHO_SHEET_API_SPREADSHEET_ID"),
     worksheet_name="VPN"
 )
+main = "net_sheet.csv"
+backup = "net_sheet_backup.csv"
+cloudURL = "https://cloud.sentracam.net/index.php/f/199388"  # net sheet file from cloud
 
-net_sheet = "net_sheet.csv"
+net_sheet = main
 
 net_array = []
 full_array = []
+
+def restart_program():
+    """Restarts the current program, with file objects and descriptors
+       cleanup
+    """
+
+    try:
+        p = psutil.Process(os.getpid())
+        for handler in p.open_files() + p.net_connections():
+            os.close(handler.fd)
+    except Exception as e:
+        print(e)
+
+    python = sys.executable
+    os.execl(python, python, *sys.argv)
+
+def download_file(url):
+    response = requests.get(url)
+    if "content-disposition" in response.headers:
+        content_disposition = response.headers["content-disposition"]
+        filename = content_disposition.split("filename=")[1]
+    else:
+        filename = url.split("/")[-1]
+    with open(filename, mode="wb") as file:
+        file.write(response.content)
+    print(f"Downloaded file {filename}")
+
+def verify_files( main, backup, cloudURL):
+    if not os.path.isfile(main):
+        print("Main net sheet file does not exist.")
+        if not os.path.isfile(backup):
+            print("Backup file does not exist.")
+            download_file(cloudURL)  # Replace with actual URL
+            print("Old file downloaded from cloud.")
+            restart_program()
+        copy(backup, main)
+        print("Backup file restored.")
+        restart_program()
+    else:
+        copy(main, backup)
+
+verify_files(main, backup, cloudURL)
 
 with open(net_sheet, newline='') as csv_file:
     linereader = csv.reader(csv_file)
@@ -45,22 +97,48 @@ print('Array two generation completed')
 for row in full_array[:]:
     for i in net_array:
         if row[0] == i[0]:
-            print(f'{row[0]} found in net_array, removing from full_array')
+            #print(f'{row[0]} found in net_array, removing from full_array')
             full_array.remove(row)
+            break  # Stop checking once removed
         if len(row[0]) != 6:
             full_array.remove(row)
-            print(f'Removed {row}')
+            #print(f'Removed {row}')
+            break  # Stop checking once removed
 
 for row in full_array[:]:
     if row[0][:2] != 'RD':
         full_array.remove(row)
-        print(f'Empty row: >> {row[0]} << removed')
+        #print(f'Empty row: >> {row[0]} << removed')
 
-with open("net_sheet_updated.csv", "a", newline='') as csv_file:
+
+try:
+    os.replace(main, backup)  # Changed 'source, dest' to 'main, backup'
+    print("Source path renamed to destination path successfully.")
+
+# If Source is a file 
+# but destination is a directory
+except IsADirectoryError:
+    print("Source is a file but destination is a directory.")
+
+# If source is a directory
+# but destination is a file
+except NotADirectoryError:
+    print("Source is a directory but destination is a file.")
+
+# For permission related errors
+except PermissionError:
+    print("Operation not permitted.")
+
+# For other errors
+except OSError as error:
+    print(error)   
+
+
+with open("temp_net_sheet.csv", "a", newline='') as csv_file:
     writer = csv.writer(csv_file)
     writer.writerows(net_array)
 
-with open("net_sheet_updated.csv", "a", newline='') as csv_file:
+with open("temp_net_sheet.csv", "a", newline='') as csv_file:
     writer = csv.writer(csv_file)
     for row in full_array:
         switch_host = int(row[3].split(".")[-1]) + 1
@@ -85,11 +163,19 @@ with open("net_sheet_updated.csv", "a", newline='') as csv_file:
         scripted_ip = f'{row[3].split(".")[0]}' + '.' + f'{row[3].split(".")[1]}' + '.' + f'{row[3].split(".")[2]}' + '.' + str(scripted_host)
 
         writer.writerow([row[0], row[3], f'{switch_ip}', f'{nuc_ip}', f'{speaker_ip}', f'{fisheye_ip}', f'{camera1_ip}', f'{camera2_ip}','','', f'{relay_ip}', f'{pve_ip}', f'{scripted_ip}'])
+os.replace('temp_net_sheet.csv', main)
 
+with open(main, 'r') as f, open('temp_net_sheet.csv', 'w') as out_file:
+    out_file.writelines(unique_everseen(f))
+
+os.replace('temp_net_sheet.csv', main)
+
+verify_files( main, backup, cloudURL)
+ 
 counter = 1
-with open(r"net_sheet_updated.csv", "r", newline='') as csv_file:
+with open(main, "r", newline='') as csv_file:
     reader = csv.reader(csv_file)
     for row in reader:
-        print(row)
+        #print(row)
         counter += 1
 print(f'{counter} total units listed')
