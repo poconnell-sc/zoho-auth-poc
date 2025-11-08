@@ -1,6 +1,26 @@
 import csv
+import io
+from zoho_auth import ZohoAuth
+from zoho_sheet_client import ZohoSheetClient
+from dotenv import load_dotenv
+import os
 
-full_sheet = "Sentra_net_sheet_full.csv"
+load_dotenv()
+
+auth = ZohoAuth(
+    client_id=os.getenv("ZOHO_CLIENT_ID"),
+    client_secret=os.getenv("ZOHO_CLIENT_SECRET"),
+    refresh_token=os.getenv("ZOHO_REFRESH_TOKEN"),
+    redirect_uri=os.getenv("ZOHO_REDIRECT_URI")
+)
+
+sheet = ZohoSheetClient(auth)
+
+full_sheet = sheet.get_worksheet_csv(
+    spreadsheet_id=os.getenv("ZOHO_SHEET_API_SPREADSHEET_ID"),
+    worksheet_name="VPN"
+)
+
 net_sheet = "net_sheet.csv"
 
 net_array = []
@@ -13,14 +33,14 @@ with open(net_sheet, newline='') as csv_file:
         net_array.append(row)
     print('Array one generation completed')
 
-
-with open(full_sheet, newline='') as csv_file:
-    linereader = csv.reader(csv_file)
-    print('Generating sheet two array  for comparison..')
-    for row in linereader:
-        if len(row[0]) == 6: #setting len to 6 ensures only units 3300+ are added
-            full_array.append(row)
-    print('Array two generation completed')
+# Convert bytes to string, then to file-like object
+csv_file = io.StringIO(full_sheet.decode('utf-8'))
+linereader = csv.reader(csv_file)
+print('Generating sheet two array for comparison..')
+for row in linereader:
+    if len(row[0]) == 6:
+        full_array.append(row)  # Don't forget to append!
+print('Array two generation completed')
 
 for row in full_array[:]:
     for i in net_array:
